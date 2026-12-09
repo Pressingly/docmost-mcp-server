@@ -6,8 +6,7 @@
 - :func:`build_oauth_storage` wraps a ``RedisStore`` in a
   ``FernetEncryptionWrapper`` for FastMCP's OAuth state, keyed like FastMCP's
   own file store so a rotated secret invalidates both alike.
-- :class:`KeyValue` is the small async surface the token cache and its
-  re-check markers use, with a Valkey and an in-process implementation.
+- :class:`KeyValue` is the small async surface the token cache uses, with a Valkey and an in-process implementation.
 - :class:`ValkeyConfirmationBackend` keeps two-step confirmations in Valkey,
   encrypted and under a global byte cap.
 """

@@ -60,7 +60,10 @@ mint. With `DOCMOST_REAL_EMAILS_ONLY=true` (deployments without a synthetic doma
   key derived from `OIDC_CLIENT_SECRET` (or `MCP_JWT_SIGNING_KEY`). The namespace is a short hash of
   `OIDC_CLIENT_ID` and `DOCMOST_INTERNAL_BASE_URL`.
 - Docmost caps a token at `min(DOCMOST_MCP_TOKEN_TTL, id_token exp, access token exp)`, about an hour. The cache
-  keeps it until 60 seconds before expiry, then mints again with the session's current Cognito tokens.
+  keeps it until 60 seconds before expiry, then mints again with the session's current Cognito tokens. FastMCP
+  refreshes the Cognito pair 120 seconds before it expires, so that mint always has room. A token whose Cognito
+  pair has not changed is kept to its real expiry instead, since a new mint from the same pair could not outlive
+  it and would only revoke it.
 - A Cognito refresh that issued newer tokens re-mints on the next call. Older tokens never replace a newer mint, so
   two in-flight requests cannot revoke each other's tokens in turn.
 - A 401 re-mints once and retries the request once; if another request already replaced the token, that one is

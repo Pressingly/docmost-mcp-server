@@ -257,19 +257,22 @@ def register(mcp: FastMCP, context: ToolContext) -> None:
         payload = await context.redeem_confirmation(session, MOVE_ACTION, confirmation_token)
         if isinstance(payload, str):
             return payload
+        parent_page_id = payload.get("parentPageId")
         try:
             page = await read_page(session, payload["pageId"])
-            if payload.get("spaceId"):
+            position = None if payload.get("spaceId") else await end_position(session, page, parent_page_id)
+        except (SiblingLimitError, PositionError) as error:
+            return f"Error: {error}; nothing was moved"
+        except DocmostError as error:
+            return f"{to_tool_error(error)}; nothing was moved"
+        try:
+            if position is None:
                 await session.write("/pages/move-to-space", {"pageId": page.id, "spaceId": payload["spaceId"]})
                 destination = {"space_id": payload["spaceId"], "parent_page_id": None}
             else:
-                parent_page_id = payload.get("parentPageId")
-                position = await end_position(session, page, parent_page_id)
                 body = {"pageId": page.id, "position": position, "parentPageId": parent_page_id}
                 await session.write("/pages/move", body)
                 destination = {"space_id": page.space_id, "parent_page_id": parent_page_id}
-        except (SiblingLimitError, PositionError) as error:
-            return f"Error: {error}; nothing was moved"
         except DocmostError as error:
             return write_failure(error, "move")
         return {"id": page.id, "status": "moved", **destination, "url": shape_page_summary(page, context.links)["url"]}

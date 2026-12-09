@@ -76,6 +76,7 @@ class DocmostIssuerProvider(DocmostCognitoProvider):
         jwt_signing_key: str | bytes | None = None,
         fastmcp_access_token_expiry_seconds: int | None = None,
         fallback_refresh_token_expiry_seconds: int | None = None,
+        token_expiry_threshold_seconds: int = 0,
         timeout_seconds: int | None = DEFAULT_OIDC_DISCOVERY_TIMEOUT_SECONDS,
     ):
         # AWSCognitoProvider.__init__ derives its discovery URL from a pool; skip it and build OIDCProxy directly.
@@ -101,6 +102,7 @@ class DocmostIssuerProvider(DocmostCognitoProvider):
             forward_resource=False,
             fastmcp_access_token_expiry_seconds=fastmcp_access_token_expiry_seconds,
             fallback_refresh_token_expiry_seconds=fallback_refresh_token_expiry_seconds,
+            token_expiry_threshold_seconds=token_expiry_threshold_seconds,
         )
 
     def get_token_verifier(

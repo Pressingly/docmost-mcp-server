@@ -11,6 +11,7 @@ from docmost_mcp.config import ConfigError
 from docmost_mcp.platform import http as platform_http
 from docmost_mcp.platform.identity import Identity
 from docmost_mcp.platform.issuer import DocmostIssuerProvider, IssuerTokenVerifier
+from docmost_mcp.platform.mint import UPSTREAM_REFRESH_LEAD_SECONDS
 from docmost_mcp.platform.settings import PlatformSettings
 
 ISSUER = "https://broker.example.test"
@@ -91,6 +92,7 @@ def test_without_a_domain_only_real_addresses_pass(email, synthetic):
 def test_provider_discovers_from_the_issuer_and_redeems_as_a_public_client(discovered):
     provider = platform_http.build_cognito_provider(PlatformSettings.from_env(ENV), None)
     assert isinstance(provider, DocmostIssuerProvider)
+    assert provider._token_expiry_threshold_seconds == UPSTREAM_REFRESH_LEAD_SECONDS
     assert discovered == [f"{ISSUER}/.well-known/openid-configuration"]
     assert provider._upstream_authorization_endpoint == f"{ISSUER}/authorize"
     assert provider._upstream_token_endpoint == f"{ISSUER}/token"

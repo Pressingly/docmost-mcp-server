@@ -10,7 +10,7 @@ Enabled when ``COGNITO_USER_POOL_ID`` or, FOSS-891, ``OIDC_ISSUER_URL`` is set, 
 - ``storage.py``: Valkey URL parsing, the OAuth-state store and a small
   key-value adapter (Valkey or in-process).
 - ``ceiling.py``: the permission ceiling a minted token may carry.
-- ``mint.py``: per-user Docmost token minting, caching and re-checks.
+- ``mint.py``: per-user Docmost token minting and caching.
 - ``credentials.py``: the credential provider, token renewal and the
   fail-closed tier resolver.
 - ``settings.py``: platform settings from the environment.

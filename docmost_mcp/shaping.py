@@ -102,7 +102,7 @@ def escape_untrusted(text: str) -> str:
 
 
 def frame_untrusted(text: str | None, *, source: str, item_id: int | str) -> str:
-    """Wrap a block of user-written text (a body, an attachment) so the model reads it as data.
+    """Wrap a block of user-written text (a page body, a comment) so the model reads it as data.
 
     ``source`` is always a constant chosen by this server and ``item_id`` a
     Docmost id, so neither needs attribute escaping.

@@ -45,7 +45,13 @@ from docmost_mcp.credentials.header import API_KEY_MOUNT_PATH
 from docmost_mcp.platform.cognito import DocmostCognitoProvider
 from docmost_mcp.platform.credentials import MintedCredentialProvider, platform_tier_resolver
 from docmost_mcp.platform.issuer import DocmostIssuerProvider
-from docmost_mcp.platform.mint import CACHE_SALT, MintEndpoint, TokenCache, TokenMinter
+from docmost_mcp.platform.mint import (
+    CACHE_SALT,
+    UPSTREAM_REFRESH_LEAD_SECONDS,
+    MintEndpoint,
+    TokenCache,
+    TokenMinter,
+)
 from docmost_mcp.platform.settings import REFRESH_TOKEN_FALLBACK_SECONDS, PlatformSettings, community_settings
 from docmost_mcp.platform.storage import (
     CONFIRMATION_SALT,
@@ -91,6 +97,7 @@ def build_cognito_provider(platform: PlatformSettings, oauth_storage: AsyncKeyVa
             jwt_signing_key=platform.jwt_signing_key or None,
             fastmcp_access_token_expiry_seconds=platform.access_token_ttl_seconds,
             fallback_refresh_token_expiry_seconds=REFRESH_TOKEN_FALLBACK_SECONDS,
+            token_expiry_threshold_seconds=UPSTREAM_REFRESH_LEAD_SECONDS,
         )
     provider = DocmostCognitoProvider(
         user_pool_id=platform.user_pool_id,
@@ -106,6 +113,7 @@ def build_cognito_provider(platform: PlatformSettings, oauth_storage: AsyncKeyVa
         jwt_signing_key=platform.jwt_signing_key or None,
         fastmcp_access_token_expiry_seconds=platform.access_token_ttl_seconds,
         fallback_refresh_token_expiry_seconds=REFRESH_TOKEN_FALLBACK_SECONDS,
+        token_expiry_threshold_seconds=UPSTREAM_REFRESH_LEAD_SECONDS,
     )
     if platform.upstream_auth_url:
         provider._upstream_authorization_endpoint = platform.upstream_auth_url

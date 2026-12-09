@@ -8,6 +8,7 @@ import httpx
 import pytest
 from fakeredis import FakeAsyncRedis
 from fastmcp.server.auth.oidc_proxy import OIDCConfiguration, OIDCProxy
+from key_value.aio.stores.memory import MemoryStore
 from starlette.applications import Starlette
 from starlette.testclient import TestClient
 
@@ -16,12 +17,14 @@ from docmost_mcp import platform
 from docmost_mcp.config import ConfigError
 from docmost_mcp.credentials.header import API_KEY_MOUNT_PATH
 from docmost_mcp.platform import http as platform_http
+from docmost_mcp.platform.mint import EXPIRY_MARGIN_SECONDS, UPSTREAM_REFRESH_LEAD_SECONDS
 from docmost_mcp.platform.settings import (
     DEFAULT_ACCESS_TOKEN_TTL_SECONDS,
     REFRESH_TOKEN_FALLBACK_SECONDS,
     PlatformSettings,
     community_settings,
 )
+from docmost_mcp.platform.storage import MemoryKeyValue
 from tests.conftest import FakeDocmost
 from tests.helpers import MCP_HEADERS, rpc, tool_names
 
@@ -440,3 +443,11 @@ def test_run_never_logs_the_mint_secret(monkeypatch, platform_env, caplog):
     _run_and_capture(monkeypatch, caplog)
 
     assert ENV["DOCMOST_MCP_MINT_SECRET"] not in caplog.text
+
+
+def test_the_upstream_pair_refreshes_before_the_minted_token_margin(app_parts):
+    settings, platform, fake = app_parts
+    mcp = platform_http.build_platform_server(
+        settings, platform, store=MemoryKeyValue(), oauth_storage=MemoryStore(), transport=fake
+    )
+    assert mcp.auth._token_expiry_threshold_seconds == UPSTREAM_REFRESH_LEAD_SECONDS > EXPIRY_MARGIN_SECONDS

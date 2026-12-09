@@ -72,6 +72,8 @@ audit = logging.getLogger("docmost_mcp.audit")
 
 MINT_PATH = "/mpass/mcp/token"
 EXPIRY_MARGIN_SECONDS = 60
+# Refresh the upstream Cognito pair before the minted token enters its last minute, so a mint always has room.
+UPSTREAM_REFRESH_LEAD_SECONDS = 2 * EXPIRY_MARGIN_SECONDS
 CACHE_KEY_PREFIX = "docmost-mcp:token:v1:"
 CACHE_SALT = "docmost-mcp-token-cache"
 DEFAULT_NAMESPACE = "local"
@@ -164,6 +166,20 @@ class MintedToken:
 
     def usable(self, now: float) -> bool:
         return now < self.expires_at - EXPIRY_MARGIN_SECONDS
+
+    def alive(self, now: float) -> bool:
+        return now < self.expires_at
+
+    def from_same_sign_in(self, identity: Identity) -> bool:
+        """Minted from the caller's current upstream tokens, so a new mint could not outlive it."""
+        current = issued_at(identity.access_token)
+        return current is not None and current == self.source_issued_at
+
+    def worth_keeping(self, identity: Identity, now: float) -> bool:
+        """Usable, or in its last minute with nothing newer to mint from: re-minting would only revoke it."""
+        if self.superseded_by(identity):
+            return False
+        return self.usable(now) or (self.alive(now) and self.from_same_sign_in(identity))
 
     def superseded_by(self, identity: Identity) -> bool:
         """The caller's upstream tokens were issued after the ones this token came from: a refresh happened."""
@@ -382,7 +398,7 @@ class TokenMinter:
             raise SyntheticIdentityError()
 
     def _ready(self, cached: MintedToken | None, identity: Identity) -> bool:
-        return cached is not None and cached.usable(self._clock()) and not cached.superseded_by(identity)
+        return cached is not None and cached.worth_keeping(identity, self._clock())
 
     async def token_for(self, identity: Identity) -> MintedToken:
         """The cached token, or a new one when there is none, it is about to expire, or a refresh superseded it."""
@@ -402,7 +418,7 @@ class TokenMinter:
         self._refuse_synthetic(identity)
         async with self._locks.hold(identity.key):
             cached = await self._cache.load(identity.key)
-            if cached is not None and cached.usable(self._clock()) and cached.token != rejected_token:
+            if cached is not None and cached.token != rejected_token and cached.worth_keeping(identity, self._clock()):
                 _audit("renew_reused", identity, cached)
                 return cached
             await self._cache.drop(identity.key)
@@ -426,6 +442,7 @@ class TokenMinter:
             grant = await self._endpoint.mint(id_token=id_token, access_token=access_token, scope=scope)
             granted = validate_granted(grant.scope, requested)
         except CeilingError as error:
+            await self._cache.drop(identity.key)
             _audit("denied", identity, reason="scope_ceiling")
             raise MintError(str(error)) from error
         except DocmostError as error:

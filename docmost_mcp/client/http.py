@@ -145,7 +145,9 @@ def outcome_unknown(error: DocmostError) -> bool:
 
 
 def accepted_but_unreadable(error: DocmostError) -> bool:
-    """Docmost answered 2xx, so it acted, but the body could not be decoded."""
+    """Docmost answered 2xx, so it acted, but the body could not be decoded or had an unexpected shape."""
+    if isinstance(error, UnexpectedResponseError):
+        return True
     return isinstance(error, DocmostAPIError) and error.status_code < 300
 
 

@@ -141,6 +141,21 @@ async def test_an_older_pair_from_a_second_client_reuses_the_token(docmost, stor
     assert len(docmost.mints()) == 1
 
 
+async def test_a_token_in_its_last_minute_from_the_same_pair_is_kept(docmost, store, clock):
+    """Docmost caps the token at the upstream expiry: re-minting from the same pair would only revoke it."""
+    docmost.ttl = 45
+    minter = make_minter(docmost, store, clock)
+    caller = who(clock)
+    tokens = [await minter.token_for(caller) for _ in range(3)]
+    tokens += await asyncio.gather(*(minter.token_for(caller) for _ in range(4)))
+    assert {token.token for token in tokens} == {"mcp-1"}
+    renewed = await asyncio.gather(*(minter.renew(caller, "mcp-0") for _ in range(3)))
+    assert {token.token for token in renewed} == {"mcp-1"}
+    assert len(docmost.mints()) == 1
+    clock.now += 46
+    assert (await minter.token_for(caller)).token == "mcp-2"
+
+
 async def test_users_never_share_a_token(docmost, store, clock):
     minter = make_minter(docmost, store, clock)
     ada = await minter.token_for(who(clock, "sub-ada"))
@@ -202,9 +217,11 @@ async def test_disabled_endpoint_and_wrong_secret(docmost, store, clock):
 
 
 async def test_a_wider_scope_than_requested_is_refused(docmost, store, clock):
+    minter = make_minter(docmost, store, clock, scope="read")
+    first = await minter.token_for(who(clock))
     docmost.grant_scope = "read write"
     with pytest.raises(MintError, match="unrequested scope write"):
-        await make_minter(docmost, store, clock, scope="read").token_for(who(clock))
+        await minter.renew(who(clock), first.token)
     assert await store.get(f"{CACHE_KEY_PREFIX}ns:{who(clock).key}") is None
 
 

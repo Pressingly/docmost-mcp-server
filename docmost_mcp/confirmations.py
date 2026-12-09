@@ -7,12 +7,12 @@ succeeds only if it has not expired and identity, action and payload all
 match. Records are stored under ``sha256(token)``, never the token itself.
 
 ``issue(..., keep_payload=True)`` also stores the payload, for actions whose
-confirming call cannot repeat it (an email body). ``redeem`` then takes the
+confirming call cannot repeat it (a page body or a comment). ``redeem`` then takes the
 record out the same way, checks identity and action, and returns the payload.
 It also recomputes the payload's digest. That detects a corrupted record, not
 a forged one: anyone who can write the store can rewrite payload and digest
 together. A shared store gets tamper protection from the platform Valkey
-backend (FOSS-513), which encrypts records with Fernet (authenticated).
+backend, which encrypts records with Fernet (authenticated).
 
 Bounds, all raised as :class:`ConfirmationLimitError`:
 
@@ -21,7 +21,7 @@ Bounds, all raised as :class:`ConfirmationLimitError`:
   caller can fill the store;
 - the memory backend holds at most ``max_bytes``, and keeps the last
   ``small_record_reserve`` bytes for records under ``SMALL_RECORD_BYTES``
-  (macro confirmations), so large email records never lock those out.
+  (moves, title-only updates), so large page bodies never lock those out.
 
 Sizes are UTF-8 bytes of the stored JSON, which keeps non-ASCII text as is.
 

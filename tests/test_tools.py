@@ -313,3 +313,28 @@ async def test_a_read_only_token_gets_a_clear_scope_error(settings):
     fake = FakeDocmost().on("/comments/create", "insufficient_scope", status=403)
     _preview, result = await prepare_and_confirm(settings, fake, "prepare_add_comment", {"page_id": "p-1", "text": "x"})
     assert "read-only" in result
+
+
+@pytest.mark.parametrize("answer", [httpx.Response(200, json={"success": True}), envelope({}), httpx.Response(200)])
+@pytest.mark.parametrize(
+    ("prepare", "route", "arguments"),
+    [
+        ("prepare_create_page", "/pages/create", {"space_id": "s-1", "title": "x"}),
+        ("prepare_add_comment", "/comments/create", {"page_id": "p-1", "text": "x"}),
+    ],
+)
+async def test_an_accepted_write_with_an_unreadable_answer_says_it_happened(
+    settings, fake, answer, prepare, route, arguments
+):
+    fake.on(route, handler=lambda _r: answer)
+    _preview, result = await prepare_and_confirm(settings, fake, prepare, arguments)
+    assert "so it happened" in result
+
+
+async def test_a_failed_read_before_a_move_says_nothing_moved(settings, fake):
+    async with Client(build_server(settings, transport=fake)) as client:
+        preview = await run(client, "prepare_move_page", {"page_id": "p-1", "parent_page_id": "p-8"})
+        fake.on("/pages/sidebar-pages", "down", status=502)
+        result = await run(client, "move_page", {"confirmation_token": preview["confirmation_token"]})
+    assert result.endswith("; nothing was moved")
+    assert fake.calls("/pages/move") == []
