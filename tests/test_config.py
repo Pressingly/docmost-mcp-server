@@ -86,5 +86,13 @@ def test_http_refuses_a_shared_token_without_the_opt_in():
 
 def test_module_flags_and_parsing():
     assert module_flag("page_writes") == "DOCMOST_ENABLE_PAGE_WRITES"
-    assert parse_flag(" On ") is True and parse_flag("ture") is False and parse_flag(None, True) is True
+    assert parse_flag(" On ") is True and parse_flag(" off") is False and parse_flag(None, True) is True
+    with pytest.raises(ValueError, match="not a boolean"):
+        parse_flag("ture")
     assert env_flag("X", environ={"X": "yes"}) is True
+
+
+@pytest.mark.parametrize("name", ["DOCMOST_READ_ONLY", "DOCMOST_ENABLE_PAGE_WRITES", "DOCMOST_HTTP_SHARED_TOKEN_ROUTE"])
+def test_a_misspelt_flag_refuses_to_start(name):
+    with pytest.raises(ConfigError, match=f"{name}: 'ture' is not a boolean"):
+        Settings.from_env({"DOCMOST_URL": "https://d.test", name: "ture"})

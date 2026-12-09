@@ -29,6 +29,14 @@ class ConfigError(ValueError):
     """Raised when a required setting is missing or malformed."""
 
 
+def config_flag(name: str, default: bool = False, environ: Mapping[str, str] | None = None) -> bool:
+    """Read a boolean flag through :func:`env_flag`, refusing a non-boolean value as a :class:`ConfigError`."""
+    try:
+        return env_flag(name, default, environ)
+    except ValueError as error:
+        raise ConfigError(str(error)) from None
+
+
 @dataclass(frozen=True)
 class Settings:
     docmost_url: str
@@ -88,14 +96,14 @@ class Settings:
             ),
             http_port=_port(env, "MCP_HTTP_PORT", DEFAULT_HTTP_PORT),
             public_url=_read(env, "DOCMOST_PUBLIC_URL").rstrip("/"),
-            read_only=env_flag("DOCMOST_READ_ONLY", environ=env),
+            read_only=config_flag("DOCMOST_READ_ONLY", environ=env),
             confirm_ttl_seconds=_positive_int(env, "DOCMOST_CONFIRM_TTL_SECONDS", DEFAULT_CONFIRM_TTL_SECONDS),
             enabled_modules=frozenset(
                 module
                 for module in TOOL_MODULES
-                if env_flag(module_flag(module), default=module in DEFAULT_ENABLED_MODULES, environ=env)
+                if config_flag(module_flag(module), default=module in DEFAULT_ENABLED_MODULES, environ=env)
             ),
-            http_shared_token_route=env_flag("DOCMOST_HTTP_SHARED_TOKEN_ROUTE", environ=env),
+            http_shared_token_route=config_flag("DOCMOST_HTTP_SHARED_TOKEN_ROUTE", environ=env),
         )
 
 

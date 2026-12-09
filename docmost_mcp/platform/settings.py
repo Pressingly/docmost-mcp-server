@@ -16,8 +16,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from docmost_mcp.config import ConfigError, Settings
-from docmost_mcp.env_flags import env_flag
+from docmost_mcp.config import ConfigError, Settings, config_flag
 from docmost_mcp.platform.mint import MIN_MINT_SECRET_LENGTH, mint_secret_problem
 
 logger = logging.getLogger(__name__)
@@ -98,7 +97,7 @@ class PlatformSettings:
     def from_env(cls, environ: Mapping[str, str] | None = None) -> PlatformSettings:
         env = os.environ if environ is None else environ
         issuer_url = _read(env, ISSUER_ENV).rstrip("/")
-        real_emails_only = env_flag(REAL_EMAILS_ONLY_ENV, environ=env)
+        real_emails_only = config_flag(REAL_EMAILS_ONLY_ENV, environ=env)
         required = (*REQUIRED, *(() if issuer_url else COGNITO_REQUIRED))
         if not real_emails_only:
             required = (*required, "DEFAULT_EMAIL_DOMAIN")
@@ -119,12 +118,12 @@ class PlatformSettings:
             raise ConfigError(
                 "platform mode needs OIDC_CLIENT_SECRET (confidential client) or MCP_JWT_SIGNING_KEY (public client)"
             )
-        if _read(env, "DOCMOST_HTTP_TOKEN") or env_flag("DOCMOST_HTTP_SHARED_TOKEN_ROUTE", environ=env):
+        if _read(env, "DOCMOST_HTTP_TOKEN") or config_flag("DOCMOST_HTTP_SHARED_TOKEN_ROUTE", environ=env):
             raise ConfigError(
                 "platform mode never uses a shared token: unset DOCMOST_HTTP_TOKEN and DOCMOST_HTTP_SHARED_TOKEN_ROUTE"
             )
         allowed_redirect_uris = _split(_read(env, "MCP_ALLOWED_CLIENT_REDIRECT_URIS"))
-        allow_any_redirect_uri = env_flag("MCP_ALLOW_ANY_REDIRECT_URI", environ=env)
+        allow_any_redirect_uri = config_flag("MCP_ALLOW_ANY_REDIRECT_URI", environ=env)
         if not allowed_redirect_uris and not allow_any_redirect_uri:
             raise ConfigError(
                 "MCP_ALLOWED_CLIENT_REDIRECT_URIS is empty: set the redirect URIs MCP clients may register "
@@ -161,7 +160,7 @@ class PlatformSettings:
             cors_origins=_split(_read(env, "MCP_ALLOWED_ORIGINS")) or ("*",),
             log_level=log_level if log_level in LOG_LEVELS else "INFO",
             production=_read(env, "MCP_ENV").lower() == "production",
-            http_api_key_route=env_flag("DOCMOST_HTTP_API_KEY_ROUTE", environ=env),
+            http_api_key_route=config_flag("DOCMOST_HTTP_API_KEY_ROUTE", environ=env),
         )
 
 
