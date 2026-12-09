@@ -72,8 +72,9 @@ mint. With `DOCMOST_REAL_EMAILS_ONLY=true` (deployments without a synthetic doma
   refreshes the Cognito pair 120 seconds before it expires, so that mint always has room. A token whose Cognito
   pair has not changed is kept to its real expiry instead, since a new mint from the same pair could not outlive
   it and would only revoke it.
-- A Cognito refresh that issued newer tokens re-mints on the next call. Older tokens never replace a newer mint, so
-  two in-flight requests cannot revoke each other's tokens in turn.
+- A Cognito refresh that issued newer tokens re-mints on the next call. A caller holding older tokens keeps a newer
+  mint to its real expiry instead of replacing it, so two in-flight requests cannot revoke each other's tokens in
+  turn.
 - A 401 re-mints once and retries the request once; if another request already replaced the token, that one is
   reused. A 403 is returned as is.
 - Every decision writes one JSON line on the `docmost_mcp.audit` logger: `token.minted` (with the reason),

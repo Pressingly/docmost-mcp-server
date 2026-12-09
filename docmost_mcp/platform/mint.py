@@ -184,16 +184,16 @@ class MintedToken:
     def alive(self, now: float) -> bool:
         return now < self.expires_at
 
-    def from_same_sign_in(self, identity: Identity) -> bool:
-        """Minted from the caller's current upstream tokens, so a new mint could not outlive it."""
+    def not_older_than(self, identity: Identity) -> bool:
+        """Minted from the caller's upstream tokens or newer ones, so a mint from the caller's could not outlive it."""
         current = issued_at(identity.access_token)
-        return current is not None and current == self.source_issued_at
+        return current is not None and self.source_issued_at is not None and current <= self.source_issued_at
 
     def worth_keeping(self, identity: Identity, now: float) -> bool:
         """Usable, or in its last minute with nothing newer to mint from: re-minting would only revoke it."""
         if self.superseded_by(identity):
             return False
-        return self.usable(now) or (self.alive(now) and self.from_same_sign_in(identity))
+        return self.usable(now) or (self.alive(now) and self.not_older_than(identity))
 
     def superseded_by(self, identity: Identity) -> bool:
         """The caller's upstream tokens were issued after the ones this token came from: a refresh happened."""

@@ -156,6 +156,19 @@ async def test_a_token_in_its_last_minute_from_the_same_pair_is_kept(docmost, st
     assert (await minter.token_for(caller)).token == "mcp-2"
 
 
+async def test_an_older_pair_keeps_a_newer_token_in_its_last_minute(docmost, store, clock):
+    """A second client holding an older pair must not revoke the newer client's token near its expiry."""
+    docmost.ttl = 900
+    minter = make_minter(docmost, store, clock)
+    newer = who(clock)
+    older = who(clock, age=600)
+    await minter.token_for(newer)
+    clock.now += 870
+    assert (await minter.token_for(older)).token == "mcp-1"
+    assert (await minter.token_for(newer)).token == "mcp-1"
+    assert len(docmost.mints()) == 1
+
+
 async def test_users_never_share_a_token(docmost, store, clock):
     minter = make_minter(docmost, store, clock)
     ada = await minter.token_for(who(clock, "sub-ada"))
