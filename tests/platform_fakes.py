@@ -95,6 +95,8 @@ class FakeMintDocmost(FakeDocmost):
         if self.refusal is not None:
             status, message = self.refusal
             return httpx.Response(status, json={"message": message, "statusCode": status})
+        if not request.headers.get("x-auth-request-access-token"):
+            return httpx.Response(403, json={"message": "missing_access_token", "statusCode": 403})
         body = json.loads(request.content)
         username = jwt.decode(body["idToken"], options={"verify_signature": False}).get("cognito:username")
         if username not in self.linked:
@@ -108,6 +110,9 @@ class FakeMintDocmost(FakeDocmost):
         return httpx.Response(
             200, json={"access_token": token, "token_type": "Bearer", "expires_in": self.ttl, "scope": scope}
         )
+
+    def mint_access_token(self, index: int = -1) -> str | None:
+        return self.mints()[index].headers.get("x-auth-request-access-token")
 
     def live_tokens(self) -> list[str]:
         return [token for token in self.minted if token not in self.revoked]

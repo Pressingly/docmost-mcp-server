@@ -25,9 +25,10 @@ For a Docmost behind an mPass SSO edge, running the Pressingly fork's MCP token 
 `COGNITO_USER_POOL_ID`; needs the `[platform]` extra (in the Docker image).
 
 - `/mcp` is guarded by FastMCP's Cognito provider (OAuth 2.0 with dynamic client registration).
-- The mint is `POST <DOCMOST_INTERNAL_BASE_URL>/api/mpass/mcp/token` with `X-Docmost-Mcp-Mint-Secret` and the
-  caller's Cognito `idToken` and `accessToken` from the same token response. Docmost verifies both, applies the
-  corporate gate, resolves the user from `cognito:username` and never creates a user.
+- The mint is `POST <DOCMOST_INTERNAL_BASE_URL>/api/mpass/mcp/token` with `X-Docmost-Mcp-Mint-Secret`, the
+  caller's Cognito `idToken` in the body and the access token from the same token response in
+  `X-Auth-Request-Access-Token`, as outline-mcp and zammad-mcp do. Docmost verifies both, applies the corporate
+  gate to the access token, resolves the user from `cognito:username` and never creates a user.
 - The token carries `read`, or `read write` when any write module is on. Docmost still checks every space and page
   permission for that user.
 - Tokens are cached Fernet-encrypted in Valkey under `sha256(cognito:username)` until 60 seconds before expiry

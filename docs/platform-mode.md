@@ -28,13 +28,19 @@ against `DOCMOST_INTERNAL_BASE_URL` and sends:
 ```http
 POST /api/mpass/mcp/token
 X-Docmost-Mcp-Mint-Secret: <DOCMOST_MCP_MINT_SECRET>
+X-Auth-Request-Access-Token: <Cognito access token>
 Content-Type: application/json
 
-{"idToken": "<Cognito id_token>", "accessToken": "<Cognito access token>", "scope": "read write"}
+{"idToken": "<Cognito id_token>", "scope": "read write"}
 ```
 
 - Both tokens come from the same Cognito token response that FastMCP stored for this session (never from the
-  copy sealed into the MCP client's own token), so a refresh changes both at once.
+  copy sealed into the MCP client's own token), so a refresh changes both at once. A session holding an id_token
+  but no access token fails closed before any request.
+- This follows outline-mcp and zammad-mcp: identity comes from the id_token, and the raw access token rides in
+  `X-Auth-Request-Access-Token`, the header oauth2-proxy sets on the browser path, so Docmost's corporate-ID gate
+  reads the same token for both. Only the mint client sends it; the steady-state client refuses every
+  `X-Auth-Request-*` header.
 - Docmost verifies both against Cognito, checks the corporate gate on the access token, finds the user by
   `cognito:username` and never creates one. It answers `{access_token, token_type, expires_in, scope}`.
 - `scope` is `read`, or `read write` when any write module is on. The granted scope must be non-empty and inside
@@ -47,8 +53,10 @@ Refusals map to messages the user sees through `get_me`:
 |---|---|
 | 404 | Endpoint off on this Docmost |
 | 401, secret | `DOCMOST_MCP_MINT_SECRET` differs from Docmost's |
-| 401, `invalid_id_token` / `invalid_access_token` / `token_subject_mismatch` | Sign in again |
-| 403 | No linked Docmost account yet ("open Docmost once in your browser") or the corporate gate refused |
+| 401, `invalid_id_token` | Sign in again |
+| 403, `invalid_access_token` / `token_subject_mismatch` | Sign in again |
+| 403, `missing_access_token` | The header was stripped: `DOCMOST_INTERNAL_BASE_URL` must reach Docmost directly |
+| 403, other | No linked Docmost account yet ("open Docmost once in your browser") or the corporate gate refused |
 | 503 | Docmost could not reach the Cognito key set |
 
 Unverified users (exactly `<cognito:username>@DEFAULT_EMAIL_DOMAIN`, or a value without `@`) are refused before the

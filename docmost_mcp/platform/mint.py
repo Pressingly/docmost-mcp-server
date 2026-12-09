@@ -5,12 +5,16 @@ internal URL::
 
     POST {internal}/api/mpass/mcp/token
     X-Docmost-Mcp-Mint-Secret: <DOCMOST_MCP_MINT_SECRET>
-    {"idToken": ..., "accessToken": ..., "scope": "read" | "read write"}
+    X-Auth-Request-Access-Token: <raw Cognito access token>
+    {"idToken": ..., "scope": "read" | "read write"}
 
 Both tokens come from the same Cognito token response, which the OAuth
-provider keeps for this MCP session (:mod:`.cognito`). Docmost verifies both
-against the pool's JWKS, checks that they name the same subject, applies its
-corporate-ID gate to the access token, finds the Docmost user already linked
+provider keeps for this MCP session (:mod:`.cognito`). The access token rides
+in the header oauth2-proxy uses on the browser path, as outline-mcp and
+zammad-mcp forward it on their bootstrap calls; this is the only request that
+carries it. Docmost verifies both against the pool's JWKS, checks that they
+name the same subject, applies its corporate-ID gate to the access token
+(refusing with 403 when it is missing or invalid), finds the Docmost user already linked
 to that subject (it never creates one: an unlinked user is told to open
 Docmost once in a browser), and answers with a Bearer token whose lifetime is
 capped by ``DOCMOST_MCP_TOKEN_TTL`` and by both tokens' ``exp``. The mint
@@ -79,7 +83,9 @@ CACHE_SALT = "docmost-mcp-token-cache"
 DEFAULT_NAMESPACE = "local"
 MIN_MINT_SECRET_LENGTH = 32
 MINT_SECRET_PLACEHOLDER_PREFIX = "CHANGE_ME"
+ACCESS_TOKEN_HEADER = "X-Auth-Request-Access-Token"
 SIGN_IN_REFUSALS = frozenset({"invalid_id_token", "invalid_access_token", "token_subject_mismatch"})
+ACCESS_TOKEN_MISSING = "missing_access_token"
 
 Clock = Callable[[], float]
 
@@ -134,6 +140,14 @@ class SignInRejectedError(MintError):
     def __init__(self, reason: str) -> None:
         super().__init__(
             f"Docmost could not verify your mPass sign-in ({reason}); disconnect and reconnect this MCP server"
+        )
+
+
+class AccessTokenStrippedError(MintError):
+    def __init__(self) -> None:
+        super().__init__(
+            "Docmost received no mPass access token with the mint (HTTP 403: missing_access_token); an operator must "
+            "point DOCMOST_INTERNAL_BASE_URL at Docmost directly, not through a proxy that strips X-Auth-Request-*"
         )
 
 
@@ -276,11 +290,13 @@ def mint_error(response: httpx.Response) -> DocmostError:
     status = response.status_code
     if status == 404:
         return MintUnavailableError()
+    reason = detail.strip().lower()
+    if status in (401, 403) and reason in SIGN_IN_REFUSALS:
+        return SignInRejectedError(reason)
     if status == 401:
-        reason = detail.strip().lower()
-        return SignInRejectedError(reason) if reason in SIGN_IN_REFUSALS else MintSecretRejectedError()
+        return MintSecretRejectedError()
     if status == 403:
-        return AccountRefusedError(detail)
+        return AccessTokenStrippedError() if reason == ACCESS_TOKEN_MISSING else AccountRefusedError(detail)
     if status == 503:
         return MintError("Docmost could not reach the mPass signing keys (HTTP 503); try again shortly")
     return MintError(f"Docmost refused to mint a token (HTTP {status}: {detail})")
@@ -326,10 +342,11 @@ class MintEndpoint:
             yield client
 
     async def mint(self, *, id_token: str, access_token: str, scope: str) -> Grant:
-        body = {"idToken": id_token, "accessToken": access_token, "scope": scope}
+        body = {"idToken": id_token, "scope": scope}
+        headers = {MINT_SECRET_HEADER: self._mint_secret, ACCESS_TOKEN_HEADER: access_token}
         try:
             async with self._client() as client:
-                response = await client.post(MINT_PATH, json=body, headers={MINT_SECRET_HEADER: self._mint_secret})
+                response = await client.post(MINT_PATH, json=body, headers=headers)
         except httpx.TransportError as exc:
             raise DocmostTransportError(f"could not reach Docmost to mint a token ({type(exc).__name__})") from exc
         if not response.is_success:

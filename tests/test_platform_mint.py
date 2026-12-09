@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 import logging
 
@@ -11,6 +12,7 @@ from cryptography.fernet import Fernet
 from docmost_mcp.client.errors import DocmostTransportError
 from docmost_mcp.platform.mint import (
     CACHE_KEY_PREFIX,
+    AccessTokenStrippedError,
     AccountRefusedError,
     MintEndpoint,
     MintError,
@@ -76,12 +78,10 @@ async def test_mint_posts_both_tokens_and_the_secret_to_the_internal_route(docmo
     request = docmost.mints()[0]
     assert str(request.url) == f"{INTERNAL}/mpass/mcp/token"
     assert request.headers["x-docmost-mcp-mint-secret"] == MINT_SECRET
-    assert docmost.mint_body() == {
-        "idToken": caller.id_token,
-        "accessToken": caller.access_token,
-        "scope": "read write",
-    }
-    assert not any(name.lower().startswith("x-auth-request") for name in request.headers)
+    assert docmost.mint_body() == {"idToken": caller.id_token, "scope": "read write"}
+    assert docmost.mint_access_token() == caller.access_token
+    identity_headers = [name for name in request.headers if name.lower().startswith("x-auth-request")]
+    assert identity_headers == ["x-auth-request-access-token"]
     assert "cookie" not in request.headers
     assert minted.token == "mcp-1"
     assert minted.tier is Tier.WRITE
@@ -187,11 +187,22 @@ async def test_missing_upstream_tokens_fail_closed(docmost, store, clock):
     assert docmost.requests == []
 
 
+async def test_an_id_token_without_its_access_token_fails_closed(docmost, store, clock, caplog):
+    without_access_token = dataclasses.replace(who(clock), access_token=None)
+    with caplog.at_level(logging.INFO, logger="docmost_mcp.audit"), pytest.raises(MissingSignInError):
+        await make_minter(docmost, store, clock).token_for(without_access_token)
+    assert docmost.requests == []
+    assert '"missing_sign_in"' in caplog.text
+
+
 @pytest.mark.parametrize(
     ("status", "message", "error"),
     [
         (401, "invalid_id_token", SignInRejectedError),
+        (403, "invalid_access_token", SignInRejectedError),
+        (403, "token_subject_mismatch", SignInRejectedError),
         (401, "token_subject_mismatch", SignInRejectedError),
+        (403, "missing_access_token", AccessTokenStrippedError),
         (403, "Your mPass account cannot access this workspace.", AccountRefusedError),
         (503, "The mPass signing keys are unavailable, retry shortly.", MintError),
         (400, 'scope must be "read", "write" or "read write"', MintError),

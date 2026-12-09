@@ -134,6 +134,10 @@ async def list_tools(client: httpx.AsyncClient, bearer: str) -> set[str]:
     return {tool["name"] for tool in (await rpc(client, bearer, "tools/list", {}))["tools"]}
 
 
+def identity_headers(request: httpx.Request) -> list[str]:
+    return [name for name in request.headers if name.lower().startswith("x-auth-request")]
+
+
 def mcp_client(app) -> httpx.AsyncClient:
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://mcp.test")
 
@@ -157,7 +161,12 @@ async def test_two_concurrent_users_each_get_their_own_token(server, docmost):
     steady = docmost.calls("/users/me")
     owners = [docmost.minted[r.headers["authorization"].removeprefix("Bearer ")].username for r in steady]
     assert sorted(owners) == sorted(order_name for order_name in [USERS[e] for e in order])
-    assert not any(name.lower().startswith("x-auth-request") for r in docmost.requests for name in r.headers)
+    assert not any(identity_headers(r) for r in steady)
+    for i in range(2):
+        id_claims = jwt.decode(docmost.mint_body(i)["idToken"], options={"verify_signature": False})
+        access_claims = jwt.decode(docmost.mint_access_token(i), options={"verify_signature": False})
+        assert identity_headers(docmost.mints()[i]) == ["x-auth-request-access-token"]
+        assert access_claims["username"] == f"uuid-{id_claims['cognito:username']}"
 
 
 async def test_an_unlinked_user_sees_only_get_me_and_reads_why(server, docmost):
@@ -187,11 +196,8 @@ async def test_a_refresh_remints_with_the_new_pair_from_the_same_response(server
         await call_get_me(client, bearer)
 
     assert len(docmost.mints()) == 2
-    assert docmost.mint_body() == {
-        **docmost.mint_body(),
-        "idToken": refreshed["id_token"],
-        "accessToken": refreshed["access_token"],
-    }
+    assert docmost.mint_body()["idToken"] == refreshed["id_token"]
+    assert docmost.mint_access_token() == refreshed["access_token"]
     assert docmost.live_tokens() == ["mcp-2"]
 
 
