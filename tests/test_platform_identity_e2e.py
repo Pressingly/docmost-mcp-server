@@ -19,7 +19,7 @@ from docmost_mcp.platform.http import build_platform_server
 from docmost_mcp.platform.settings import PlatformSettings
 from docmost_mcp.platform.storage import MemoryKeyValue
 from tests.helpers import MCP_HEADERS
-from tests.platform_fakes import MINT_SECRET, FakeMintDocmost
+from tests.platform_fakes import MINT_PATH, MINT_SECRET, FakeMintDocmost
 
 ISSUER = "https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_test"
 CLIENT_ID = "cognito-app-client"
@@ -161,7 +161,7 @@ async def test_two_concurrent_users_each_get_their_own_token(server, docmost):
     steady = docmost.calls("/users/me")
     owners = [docmost.minted[r.headers["authorization"].removeprefix("Bearer ")].username for r in steady]
     assert sorted(owners) == sorted(order_name for order_name in [USERS[e] for e in order])
-    assert not any(identity_headers(r) for r in steady)
+    assert not any(identity_headers(r) for r in docmost.requests if r.url.path != MINT_PATH)
     for i in range(2):
         id_claims = jwt.decode(docmost.mint_body(i)["idToken"], options={"verify_signature": False})
         access_claims = jwt.decode(docmost.mint_access_token(i), options={"verify_signature": False})
