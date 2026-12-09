@@ -110,4 +110,7 @@ and page permission.
 | `MCP_LOG_LEVEL` | `INFO` | JSON log level |
 | `DOCMOST_HTTP_API_KEY_ROUTE` | `false` | Also serve `/http/api-key/mcp` (startup warning) |
 
+Boolean settings accept `true`, `false`, `1`, `0`, `yes`, `no`, `on` and `off` in any case; any other value stops
+the server at startup, naming the variable, rather than being read as `false`.
+
 Run one replica: the confirmation limits are per process, and Docmost keeps one MCP token per user.

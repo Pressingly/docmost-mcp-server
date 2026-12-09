@@ -5,6 +5,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Documentation
+
+- Release runbook in `CONTRIBUTING.md` ([FOSS-881](https://pm.moneta.askii.ai/moneta/browse/FOSS-881/)):
+  annotated `vX.Y.Z-rc.N` / `vX.Y.Z` tags pushed atomically with a `release/<tag>` branch. Boolean settings
+  documented with the values they accept.
+
 ### Added
 
 - Docmost MCP server v1 ([FOSS-881](https://pm.moneta.askii.ai/moneta/browse/FOSS-881/)): read tools for spaces,

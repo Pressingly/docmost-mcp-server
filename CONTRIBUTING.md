@@ -35,6 +35,29 @@ CI runs the same checks on every pull request. Tests must not need a live Docmos
 
 Open your pull request against `foss-sandbox`.
 
+## Releases
+
+Images are built by tag-triggered Cloud Build jobs that DevOps owns; nothing in this repo builds or pushes an image.
+
+| Tag | Cut from | Builds |
+|---|---|---|
+| `vX.Y.Z-rc.N` | `foss-sandbox` | The staging image (`:$SHORT_SHA` and `:latest` in the sandbox registry) |
+| `vX.Y.Z` | `foss-main`, after the promotion PR merges | The production image, after a manual approval |
+
+Tags are annotated and immutable. Push each one in the same atomic push as a `release/<tag>` branch at the same
+commit, so the branch and the tag can never disagree:
+
+```bash
+tag=v26.12.0-rc.1
+git fetch origin
+git tag -a "${tag}" -m "${tag}" origin/foss-sandbox
+git push --atomic origin "${tag}^{commit}:refs/heads/release/${tag}" "refs/tags/${tag}"
+```
+
+For a production release, tag `origin/foss-main` instead, once the promotion PR (a merge commit, never squash) has
+merged. Pin the pushed image by its `:$SHORT_SHA` tag on hosts, never `:latest`, and add the release to
+`CHANGELOG.md`.
+
 ## Commits and pull requests
 
 - Commit subjects follow [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): subject`,
