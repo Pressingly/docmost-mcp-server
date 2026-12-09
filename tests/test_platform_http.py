@@ -103,14 +103,21 @@ def test_settings_defaults():
         (" TRUE ", True),
         ("1", True),
         ("false", False),
-        ("ture", False),
-        ("enabled", False),
         ("no", False),
         ("", False),
     ],
 )
 def test_settings_read_the_api_key_route_flag(raw, expected):
     assert PlatformSettings.from_env({**ENV, "DOCMOST_HTTP_API_KEY_ROUTE": raw}).http_api_key_route is expected
+
+
+@pytest.mark.parametrize(
+    "name", ["DOCMOST_HTTP_API_KEY_ROUTE", "MCP_ALLOW_ANY_REDIRECT_URI", "DOCMOST_REAL_EMAILS_ONLY"]
+)
+@pytest.mark.parametrize("raw", ["ture", "enabled"])
+def test_a_misspelt_safety_flag_refuses_to_start(name, raw):
+    with pytest.raises(ConfigError, match=f"{name}: '{raw}' is not a boolean"):
+        PlatformSettings.from_env({**ENV, name: raw})
 
 
 @pytest.mark.parametrize(
@@ -443,6 +450,13 @@ def test_run_never_logs_the_mint_secret(monkeypatch, platform_env, caplog):
     _run_and_capture(monkeypatch, caplog)
 
     assert ENV["DOCMOST_MCP_MINT_SECRET"] not in caplog.text
+
+
+def test_run_never_logs_the_user_pool_id(monkeypatch, platform_env, caplog):
+    _run_and_capture(monkeypatch, caplog)
+
+    assert "platform mode" in caplog.text
+    assert ENV["COGNITO_USER_POOL_ID"] not in caplog.text
 
 
 def test_the_upstream_pair_refreshes_before_the_minted_token_margin(app_parts):
