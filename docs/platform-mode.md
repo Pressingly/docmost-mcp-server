@@ -100,6 +100,7 @@ and page permission.
 | `DOCMOST_PUBLIC_URL` | internal URL | Base for links shown to users |
 | `DOCMOST_MCP_MINT_SECRET` | required | Shared with Docmost; 32+ printable ASCII characters, not `CHANGE_ME*` |
 | `DEFAULT_EMAIL_DOMAIN` | required unless `DOCMOST_REAL_EMAILS_ONLY` | Synthetic domain of unverified users |
+| `DOCMOST_REAL_EMAILS_ONLY` | `false` | Only real addresses pass the mint (deployments without a synthetic domain) |
 | `MCP_OAUTH_STORAGE_URL` | unset (memory) | Valkey URL for OAuth state, tokens and confirmations |
 | `MCP_ALLOWED_CLIENT_REDIRECT_URIS` | required | Redirect URI patterns for client registration; empty refuses to start |
 | `MCP_ALLOW_ANY_REDIRECT_URI` | `false` | Explicit opt-out of the allow-list (startup warning) |
