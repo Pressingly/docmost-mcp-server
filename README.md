@@ -62,8 +62,9 @@ uv run docmost-mcp stdio
 | `MCP_HTTP_PORT` | `8215` | HTTP listener port |
 | `DOCMOST_HTTP_SHARED_TOKEN_ROUTE` | `false` | Mount `/mcp` with the shared token (community mode only) |
 
-Boolean settings accept `true`/`false`, `1`/`0`, `yes`/`no` or `on`/`off`; any other value stops the server at
-startup instead of being read as `false`.
+Boolean settings accept `true`/`false`, `1`/`0`, `yes`/`no` or `on`/`off` in any case. An empty value uses the
+default above (so `DOCMOST_ENABLE_PAGE_WRITES=` leaves page writes on: set `false` to turn a module off); any other
+value stops the server at startup instead of being read as `false`.
 
 ## Tools
 
