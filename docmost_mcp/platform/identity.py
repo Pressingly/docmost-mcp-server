@@ -2,8 +2,8 @@
 
 Two things are read from the id_token the provider keeps:
 
-- the **subject**, ``cognito:username``: the claim Docmost's mint endpoint
-  resolves the user from (``DOCMOST_MCP_USER_CLAIM``). Token caches, locks and
+- the **subject**, ``cognito:username``: the mPass id, the only claim Docmost's
+  mint endpoint resolves the user from, never the email. Token caches, locks and
   confirmations key on ``sha256(subject)``, never the subject itself, so two
   mPass accounts that share an email address never share a Docmost token;
 - the **email**, the id_token's ``email`` when it looks like one, else
