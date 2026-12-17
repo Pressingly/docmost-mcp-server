@@ -5,6 +5,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- The OIDC client id and the Cognito user pool id are masked as `<redacted>` in every log line, FastMCP's
+  included, and the startup line names the deployment by its namespace hash instead
+  ([FOSS-881](https://pm.moneta.askii.ai/moneta/browse/FOSS-881/)).
+
 ## [26.12.0] - 2026-12-17
 
 ### Added
