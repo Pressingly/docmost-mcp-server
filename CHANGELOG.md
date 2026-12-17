@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [26.12.1] - 2026-12-17
+
 ### Security
 
 - The OIDC client id and the Cognito user pool id are masked as `<redacted>` in every log line, FastMCP's
@@ -24,5 +26,6 @@ All notable changes to this project are documented here. The format follows
   annotated `vX.Y.Z-rc.N` / `vX.Y.Z` tags pushed atomically with a `release/<tag>` branch, and the values boolean
   settings accept.
 
-[unreleased]: https://github.com/Pressingly/docmost-mcp-server/compare/v26.12.0...HEAD
+[unreleased]: https://github.com/Pressingly/docmost-mcp-server/compare/v26.12.1...HEAD
+[26.12.1]: https://github.com/Pressingly/docmost-mcp-server/compare/v26.12.0...v26.12.1
 [26.12.0]: https://github.com/Pressingly/docmost-mcp-server/releases/tag/v26.12.0
