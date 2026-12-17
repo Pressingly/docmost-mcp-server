@@ -266,15 +266,23 @@ class JSONFormatter(logging.Formatter):
 
 def configure_logging(level: str, redact_values: tuple[str, ...] = ()) -> None:
     """JSON on stderr, with ``redact_values`` masked in every line, FastMCP's included; audit lines
-    (``docmost_mcp.audit``) are kept whatever ``MCP_LOG_LEVEL`` says."""
+    (``docmost_mcp.audit``) are kept whatever ``MCP_LOG_LEVEL`` says. Other libraries' warnings reach the
+    root logger, which gets the same formatter instead of Python's raw last-resort output."""
     for name in LOGGERS:
         target = logging.getLogger(name)
-        handler = logging.StreamHandler(sys.stderr)
-        handler.setFormatter(JSONFormatter(redact_values))
-        target.handlers = [handler]
+        target.handlers = [_json_handler(redact_values)]
         target.setLevel(level)
         target.propagate = False
     logging.getLogger(AUDIT_LOGGER).setLevel(logging.INFO)
+    root = logging.getLogger()
+    root.handlers = [_json_handler(redact_values)]
+    root.setLevel(logging.WARNING)
+
+
+def _json_handler(redact_values: tuple[str, ...]) -> logging.Handler:
+    handler = logging.StreamHandler(sys.stderr)
+    handler.setFormatter(JSONFormatter(redact_values))
+    return handler
 
 
 def _log_startup(settings: Settings, platform: PlatformSettings) -> None:

@@ -471,7 +471,7 @@ def test_run_never_logs_the_oidc_client_id(monkeypatch, platform_env, caplog):
 def restored_loggers():
     saved = {
         name: (logger.handlers[:], logger.level, logger.propagate)
-        for name in platform_http.LOGGERS
+        for name in (*platform_http.LOGGERS, None)
         for logger in [logging.getLogger(name)]
     }
     yield
@@ -500,7 +500,11 @@ def test_fastmcp_debug_lines_are_redacted(restored_loggers, capfd):
     except RuntimeError:
         logging.getLogger("fastmcp.server.auth.oidc_proxy").exception("discovery failed")
 
+    logging.getLogger("mcp.server.auth.handlers.authorize").warning("authorize failed for %s", client_id)
+
     lines = [json.loads(line) for line in capfd.readouterr().err.splitlines()]
+    assert len(lines) == 3
+    assert lines[2]["logger"] == "mcp.server.auth.handlers.authorize"
     assert client_id not in json.dumps(lines)
     assert pool_id not in json.dumps(lines)
     assert lines[0]["message"] == f"Initialized provider for client {platform_http.REDACTED}"
