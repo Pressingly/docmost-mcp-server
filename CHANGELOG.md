@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [26.12.0] - 2026-12-17
+
 ### Added
 
 - Docmost MCP server v1 ([FOSS-881](https://pm.moneta.askii.ai/moneta/browse/FOSS-881/)): read tools for spaces,
