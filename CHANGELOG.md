@@ -17,3 +17,6 @@ All notable changes to this project are documented here. The format follows
 - Release runbook in `CONTRIBUTING.md` ([FOSS-881](https://pm.moneta.askii.ai/moneta/browse/FOSS-881/)):
   annotated `vX.Y.Z-rc.N` / `vX.Y.Z` tags pushed atomically with a `release/<tag>` branch, and the values boolean
   settings accept.
+
+[unreleased]: https://github.com/Pressingly/docmost-mcp-server/compare/v26.12.0...HEAD
+[26.12.0]: https://github.com/Pressingly/docmost-mcp-server/releases/tag/v26.12.0
