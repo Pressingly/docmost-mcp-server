@@ -459,6 +459,14 @@ def test_run_never_logs_the_user_pool_id(monkeypatch, platform_env, caplog):
     assert ENV["COGNITO_USER_POOL_ID"] not in caplog.text
 
 
+def test_run_never_logs_the_oidc_client_id(monkeypatch, platform_env, caplog):
+    _run_and_capture(monkeypatch, caplog)
+
+    assert "platform mode" in caplog.text
+    assert ENV["OIDC_CLIENT_ID"] not in caplog.text
+    assert PlatformSettings.from_env(ENV).namespace in caplog.text
+
+
 def test_the_upstream_pair_refreshes_before_the_minted_token_margin(app_parts):
     settings, platform, fake = app_parts
     mcp = platform_http.build_platform_server(

@@ -264,10 +264,10 @@ def configure_logging(level: str) -> None:
 
 def _log_startup(settings: Settings, platform: PlatformSettings) -> None:
     logger.info(
-        "platform mode: upstream=%s client_id=%s base_url=%s scopes=%s redirect_allowlist=%s secret=%s "
+        "platform mode: upstream=%s namespace=%s base_url=%s scopes=%s redirect_allowlist=%s secret=%s "
         "storage=%s docmost_internal=%s docmost_public=%s email_domain=%s token_scope=%s",
         platform.issuer_url or f"cognito region={platform.aws_region}",
-        platform.client_id,
+        platform.namespace,
         platform.base_url,
         list(platform.scopes),
         platform.redirect_allowlist,

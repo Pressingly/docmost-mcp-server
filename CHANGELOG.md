@@ -5,6 +5,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- The platform-mode startup log names the deployment by its namespace hash instead of the OIDC client id
+  ([FOSS-881](https://pm.moneta.askii.ai/moneta/browse/FOSS-881/)).
+
 ## [26.12.0] - 2026-12-17
 
 ### Added
