@@ -237,37 +237,60 @@ def build_platform_app(
     return app
 
 
+REDACTED = "<redacted>"
+
+
+def redact(text: str, values: tuple[str, ...]) -> str:
+    for value in values:
+        text = text.replace(value, REDACTED)
+    return text
+
+
 class JSONFormatter(logging.Formatter):
+    def __init__(self, redact_values: tuple[str, ...] = ()) -> None:
+        super().__init__()
+        self._redact_values = tuple(value for value in redact_values if value)
+
     def format(self, record: logging.LogRecord) -> str:
         entry = {
             "timestamp": datetime.fromtimestamp(record.created, tz=UTC).isoformat(),
             "level": record.levelname,
             "logger": record.name,
-            "message": record.getMessage(),
+            "message": redact(record.getMessage(), self._redact_values),
         }
         if record.exc_info and record.exc_info[1]:
-            entry["error"] = {"type": type(record.exc_info[1]).__name__, "message": str(record.exc_info[1])}
+            error = record.exc_info[1]
+            entry["error"] = {"type": type(error).__name__, "message": redact(str(error), self._redact_values)}
         return json.dumps(entry)
 
 
-def configure_logging(level: str) -> None:
-    """JSON on stderr; audit lines (``docmost_mcp.audit``) are kept whatever ``MCP_LOG_LEVEL`` says."""
+def configure_logging(level: str, redact_values: tuple[str, ...] = ()) -> None:
+    """JSON on stderr, with ``redact_values`` masked in every line, FastMCP's included; audit lines
+    (``docmost_mcp.audit``) are kept whatever ``MCP_LOG_LEVEL`` says. Other libraries' warnings reach the
+    root logger, which gets the same formatter instead of Python's raw last-resort output."""
     for name in LOGGERS:
         target = logging.getLogger(name)
-        handler = logging.StreamHandler(sys.stderr)
-        handler.setFormatter(JSONFormatter())
-        target.handlers = [handler]
+        target.handlers = [_json_handler(redact_values)]
         target.setLevel(level)
         target.propagate = False
     logging.getLogger(AUDIT_LOGGER).setLevel(logging.INFO)
+    root = logging.getLogger()
+    root.handlers = [_json_handler(redact_values)]
+    root.setLevel(logging.WARNING)
+
+
+def _json_handler(redact_values: tuple[str, ...]) -> logging.Handler:
+    handler = logging.StreamHandler(sys.stderr)
+    handler.setFormatter(JSONFormatter(redact_values))
+    return handler
 
 
 def _log_startup(settings: Settings, platform: PlatformSettings) -> None:
     logger.info(
-        "platform mode: upstream=%s client_id=%s base_url=%s scopes=%s redirect_allowlist=%s secret=%s "
+        "platform mode: upstream=%s namespace=%s base_url=%s scopes=%s redirect_allowlist=%s secret=%s "
         "storage=%s docmost_internal=%s docmost_public=%s email_domain=%s token_scope=%s",
         platform.issuer_url or f"cognito region={platform.aws_region}",
-        platform.client_id,
+        platform.namespace,
         platform.base_url,
         list(platform.scopes),
         platform.redirect_allowlist,
@@ -319,7 +342,7 @@ def run() -> None:
         redis = build_redis(parse_storage_url(platform.storage_url)) if platform.storage_url else None
     except (ConfigError, ValueError) as error:
         sys.exit(f"docmost-mcp: {error}")
-    configure_logging(platform.log_level)
+    configure_logging(platform.log_level, redact_values=(platform.client_id, platform.user_pool_id))
     _log_startup(settings, platform)
     app = build_platform_app(settings, platform, redis=redis)
     logger.info("serving %s on :%d", ", ".join(served_paths(platform)), settings.http_port)

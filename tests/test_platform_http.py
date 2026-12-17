@@ -317,7 +317,7 @@ def platform_env(monkeypatch):
         monkeypatch.delenv(key, raising=False)
     for key, value in ENV.items():
         monkeypatch.setenv(key, value)
-    monkeypatch.setattr(platform_http, "configure_logging", lambda level: None)
+    monkeypatch.setattr(platform_http, "configure_logging", lambda level, redact_values=(): None)
 
 
 def _run_and_capture(monkeypatch, caplog) -> tuple[Starlette, dict]:
@@ -457,6 +457,58 @@ def test_run_never_logs_the_user_pool_id(monkeypatch, platform_env, caplog):
 
     assert "platform mode" in caplog.text
     assert ENV["COGNITO_USER_POOL_ID"] not in caplog.text
+
+
+def test_run_never_logs_the_oidc_client_id(monkeypatch, platform_env, caplog):
+    _run_and_capture(monkeypatch, caplog)
+
+    assert "platform mode" in caplog.text
+    assert ENV["OIDC_CLIENT_ID"] not in caplog.text
+    assert PlatformSettings.from_env(ENV).namespace in caplog.text
+
+
+@pytest.fixture
+def restored_loggers():
+    saved = {
+        name: (logger.handlers[:], logger.level, logger.propagate)
+        for name in (*platform_http.LOGGERS, None)
+        for logger in [logging.getLogger(name)]
+    }
+    yield
+    for name, (handlers, level, propagate) in saved.items():
+        logger = logging.getLogger(name)
+        logger.handlers, logger.propagate = handlers, propagate
+        logger.setLevel(level)
+
+
+def test_run_redacts_the_client_and_user_pool_ids_from_every_logger(monkeypatch, platform_env, caplog):
+    calls = []
+    monkeypatch.setattr(platform_http, "configure_logging", lambda level, redact_values=(): calls.append(redact_values))
+
+    _run_and_capture(monkeypatch, caplog)
+
+    assert calls == [(ENV["OIDC_CLIENT_ID"], ENV["COGNITO_USER_POOL_ID"])]
+
+
+def test_fastmcp_debug_lines_are_redacted(restored_loggers, capfd):
+    client_id, pool_id = ENV["OIDC_CLIENT_ID"], ENV["COGNITO_USER_POOL_ID"]
+    platform_http.configure_logging("DEBUG", redact_values=(client_id, pool_id, ""))
+
+    logging.getLogger("fastmcp.server.auth.providers.aws").debug("Initialized provider for client %s", client_id)
+    try:
+        raise RuntimeError(f"no config at https://cognito-idp.example/{pool_id}/.well-known")
+    except RuntimeError:
+        logging.getLogger("fastmcp.server.auth.oidc_proxy").exception("discovery failed")
+
+    logging.getLogger("mcp.server.auth.handlers.authorize").warning("authorize failed for %s", client_id)
+
+    lines = [json.loads(line) for line in capfd.readouterr().err.splitlines()]
+    assert len(lines) == 3
+    assert lines[2]["logger"] == "mcp.server.auth.handlers.authorize"
+    assert client_id not in json.dumps(lines)
+    assert pool_id not in json.dumps(lines)
+    assert lines[0]["message"] == f"Initialized provider for client {platform_http.REDACTED}"
+    assert platform_http.REDACTED in lines[1]["error"]["message"]
 
 
 def test_the_upstream_pair_refreshes_before_the_minted_token_margin(app_parts):
